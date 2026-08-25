@@ -49,13 +49,9 @@ export default function Messages() {
 
   useEffect(() => {
     if (endMesageRef.current) {
-      endMesageRef.current.scrollIntoView();
+      endMesageRef.current.scrollIntoView({ behavior: "smooth" });
     }
-  }, [endMesageRef]);
-
-  if (endMesageRef.current) {
-    endMesageRef.current.scrollIntoView();
-  }
+  }, [messages]);
 
   return (
     <div className="p-3" style={{ height: "570px", overflow: "scroll" }}>

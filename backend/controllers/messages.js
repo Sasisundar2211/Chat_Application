@@ -17,11 +17,13 @@ const sendMessage = async (req, res) => {
   // message = String
   try {
     const { message, reciever } = req.body;
+    const userIdStr = String(req.user._id);
+    const recieverStr = String(reciever);
     let messageId;
-    if (reciever > req.user._id) {
-      messageId = reciever + req.user._id;
+    if (recieverStr > userIdStr) {
+      messageId = recieverStr + userIdStr;
     } else {
-      messageId = req.user._id + reciever;
+      messageId = userIdStr + recieverStr;
     }
 
     // insert the data
@@ -46,12 +48,15 @@ const fetchAllMessages = async (req, res) => {
   try {
     const { reciever } = req.params;
 
+    const userIdStr = String(req.user._id);
+    const recieverStr = String(reciever);
+
     // generate message Id
     let messageId;
-    if (reciever > req.user._id) {
-      messageId = reciever + req.user._id;
+    if (recieverStr > userIdStr) {
+      messageId = recieverStr + userIdStr;
     } else {
-      messageId = req.user._id + reciever;
+      messageId = userIdStr + recieverStr;
     }
 
     // fetch all the messages of this messageId
