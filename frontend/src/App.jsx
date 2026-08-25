@@ -18,7 +18,7 @@ export default function App() {
   const [messages, setMessages] = useState([]);
 
   const navigator = useNavigate();
-  const BASE_URL = "http://localhost:8000";
+  const BASE_URL = import.meta.env.VITE_API_URL || "";
 
   const login = (email, password) => {
     fetch(`${BASE_URL}/auth/login`, {
@@ -164,8 +164,9 @@ export default function App() {
   };
 
   const fetchMessages = () => {
+    if (!receiver || !receiver.receiverId || !user) return;
     fetch(
-      `${BASE_URL}/messages/get-message/${receiver && receiver.receiverId}`,
+      `${BASE_URL}/messages/get-message/${receiver.receiverId}`,
       {
         method: "GET",
         headers: {
@@ -176,8 +177,8 @@ export default function App() {
     )
       .then((res) => res.json())
       .then((data) => {
-        if (data.success == false) toast.err(data.message);
-        else setMessages(data.messeges);
+        if (data.success == false) toast.error(data.message);
+        else setMessages(data.messeges || []);
       })
       .catch((err) => console.log(err.message));
   };
@@ -235,6 +236,7 @@ export default function App() {
 
   // Subscribe the pusher channel when website is laoded first time
   useEffect(() => {
+    if (!receiver) return;
     let pusher = new Pusher("1065a8c69d5666b3674f", {
       cluster: "ap2",
     });
@@ -243,7 +245,7 @@ export default function App() {
     // 2. Bind with a specific event inside this cahnnel
     channel.bind("messege-added", (data) => {
       // check if this data belongs to us
-      if (receiver.connectionId == data.messageId) {
+      if (receiver && receiver.connectionId == data.messageId) {
         // create a new array in which all the previouse elements of array + new data will be there
         setMessages((previousState) => [...previousState, data]);
       }
@@ -257,6 +259,7 @@ export default function App() {
 
   // Subscribe to pusher so that you can get the updated Friend Reqeusts
   useEffect(() => {
+    if (!user) return;
     let pusher = new Pusher("1065a8c69d5666b3674f", {
       cluster: "ap2",
     });
@@ -265,7 +268,7 @@ export default function App() {
     // 2. Bind with a specific event inside this cahnnel
     channel.bind("friend-request", (data) => {
       // if you are receiver in the coming pending friend reqjuest then this belongs to you
-      if (user._id == data.receiver) {
+      if (user && user._id == data.receiver) {
         setPendingRequest((prev) => [...prev, data]);
       }
     });
@@ -273,7 +276,7 @@ export default function App() {
     channel.bind("friend-request-accepted", (data) => {
       // if the friend reqjuest is accepted and in received we are presetn as a sender it measn this
       // is the request that we sent and receiver has accepted so we should update in real time
-      if (user._id == data.sender._id) {
+      if (user && user._id == data.sender._id) {
         console.log(data);
         setAcceptedRequest((prev) => [...prev, data]);
       }

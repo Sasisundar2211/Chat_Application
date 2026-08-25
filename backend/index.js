@@ -19,13 +19,27 @@ const app = express();
 app.use(express.json());
 app.use(cors());
 
-// configuring database
-mongoose
-  .connect(process.env.DATABASE_URL)
-  .then(() => console.log("Database Connected"))
-  .catch((err) =>
-    console.log("Error Occured While Connecting Database " + err.message)
-  );
+// database connection middleware / helper for serverless environment
+let isConnected = false;
+const connectDB = async () => {
+  if (isConnected) return;
+  if (!process.env.DATABASE_URL) {
+    console.log("DATABASE_URL is not defined in environment variables");
+    return;
+  }
+  try {
+    const db = await mongoose.connect(process.env.DATABASE_URL);
+    isConnected = db.connections[0].readyState === 1;
+    console.log("Database Connected");
+  } catch (err) {
+    console.log("Error Occured While Connecting Database " + err.message);
+  }
+};
+
+app.use(async (req, res, next) => {
+  await connectDB();
+  next();
+});
 
 // adding  server check route
 app.get("/", (req, res) =>
@@ -40,11 +54,10 @@ app.use("/auth", authRoutes);
 app.use("/messages", messageRoutes);
 app.use("/friends", friendsRoutes);
 
-// startign app
-let PORT;
-if (process.env.PORT) {
-  PORT = process.env.PORT;
-} else {
-  PORT = 8000;
+// starting app (only listen if not running in serverless / imported)
+if (require.main === module) {
+  let PORT = process.env.PORT || 8000;
+  app.listen(PORT, () => console.log(`Server is Running on PORT :  ${PORT}`));
 }
-app.listen(PORT, () => console.log(`Server is Running on PORT :  ${PORT}`));
+
+module.exports = app;

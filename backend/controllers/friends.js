@@ -13,10 +13,18 @@ const pusher = new Pusher({
   useTLS: true,
 });
 
-// Pending: We have to optimise this so that it will find the pattern not compare them
 const searchFriend = (req, res) => {
   const { query } = req.body;
-  User.find({ $text: { $search: query } })
+  if (!query || query.trim() === "") {
+    return res.status(200).json({ success: true, users: [] });
+  }
+
+  const regex = new RegExp(query, "i");
+  User.find({
+    _id: { $ne: req.user._id },
+    $or: [{ name: regex }, { email: regex }],
+  })
+    .select("-password")
     .then((users) => {
       res.status(200).json({ success: true, users });
     })
@@ -34,7 +42,7 @@ const addFriend = async (req, res) => {
     const friend = await User.findById(friendid);
 
     // check if loggedin user nad friend id same
-    if (req.user._id == friendid)
+    if (String(req.user._id) === String(friendid))
       return res.status(400).json({
         success: false,
         message: "You cannot send request to yourself",
@@ -47,9 +55,11 @@ const addFriend = async (req, res) => {
     }
 
     // generating the unique id by combinng both the user ids
+    const userIdStr = String(req.user._id);
+    const friendIdStr = String(friendid);
     let connectionId;
-    if (req.user._id > friendid) connectionId = req.user._id + friendid;
-    else connectionId = friendid + req.user._id;
+    if (userIdStr > friendIdStr) connectionId = userIdStr + friendIdStr;
+    else connectionId = friendIdStr + userIdStr;
 
     const alreadyInConnection = await Friends.findOne({
       connectionId: connectionId,
