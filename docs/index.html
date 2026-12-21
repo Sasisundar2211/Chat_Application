@@ -3,24 +3,104 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="A real-time chat application project with its implementation and setup guidance in the repository.">
-  <title>Chat Application · Sasi Sundar</title>
+  <meta name="description" content="GupShup — full-stack real-time chat with on-device Edge AI: semantic search and smart replies computed in the browser via Transformers.js and ONNX Runtime Web.">
+  <title>GupShup · Real-time Chat × Edge AI</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💬</text></svg>">
   <style>
-    :root { color-scheme: dark; --ink:#edf2ff; --muted:#adbbda; --line:#2b3b60; --accent:#7aa8ff; }
-    * { box-sizing:border-box } body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; font:16px/1.6 Inter,system-ui,sans-serif; color:var(--ink); background:radial-gradient(circle at 15% 10%,#243a70 0,transparent 34rem),#0b1120; }
-    main { width:min(720px,100%); padding:clamp(32px,8vw,72px); border:1px solid var(--line); border-radius:24px; background:rgba(15,23,42,.82); box-shadow:0 28px 70px rgba(0,0,0,.3) }
-    .eyebrow { color:var(--accent); font-weight:700; letter-spacing:.08em; text-transform:uppercase; font-size:.78rem } h1 { margin:.5rem 0 1rem; font-size:clamp(2.2rem,7vw,4.5rem); line-height:1.05; letter-spacing:-.05em } p { color:var(--muted); max-width:58ch } .stack { display:inline-block; margin:1.25rem 0 2rem; padding:.35rem .7rem; border:1px solid var(--line); border-radius:999px; color:#c9d8ff; font-size:.9rem } a { display:inline-block; padding:.78rem 1.05rem; border-radius:10px; color:#061125; background:#a9c7ff; text-decoration:none; font-weight:750 } a:hover { background:#d5e3ff } footer { margin-top:3rem; color:#7182a8; font-size:.86rem }
+    :root {
+      color-scheme: dark;
+      --ink: #e7ecff; --muted: #93a3cc; --line: rgba(148,163,216,.18);
+      --accent: #6ea8ff; --violet: #8b5cf6; --ok: #34d399;
+      --bg: #070b18; --card: rgba(16,23,48,.82);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; padding: 24px;
+      background:
+        radial-gradient(1000px 560px at 12% -10%, rgba(124,58,237,.30), transparent 60%),
+        radial-gradient(900px 500px at 110% 10%, rgba(56,189,248,.18), transparent 55%),
+        var(--bg);
+      color: var(--ink);
+      font: 16px/1.6 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      display: grid; place-items: center;
+    }
+    main { width: min(880px, 100%); padding: clamp(28px, 6vw, 64px); border: 1px solid var(--line);
+      border-radius: 24px; background: var(--card); box-shadow: 0 28px 70px rgba(0,0,0,.45);
+      backdrop-filter: blur(10px); }
+    .eyebrow { color: var(--accent); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; font-size: .78rem; }
+    h1 { margin: .5rem 0 .4rem; font-size: clamp(2.1rem, 6vw, 3.6rem); line-height: 1.05; letter-spacing: -.03em; }
+    h1 span { background: linear-gradient(90deg, var(--violet), var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .lede { color: var(--muted); max-width: 62ch; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 8px; }
+    .badge { display: inline-block; padding: .34rem .7rem; border: 1px solid var(--line); border-radius: 999px;
+      font-size: .8rem; color: #c9d8ff; background: rgba(110,168,255,.07); }
+    .badge.ok { color: var(--ok); border-color: rgba(52,211,153,.35); background: rgba(52,211,153,.08); }
+    .badge img { display: block; height: 18px; }
+    h2 { font-size: 1.05rem; margin: 34px 0 12px; letter-spacing: .02em; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+    .cell { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; background: rgba(7,11,24,.55); }
+    .cell b { display: block; margin-bottom: 4px; font-size: .95rem; }
+    .cell p { margin: 0; color: var(--muted); font-size: .86rem; }
+    .stack { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { font-size: .78rem; padding: .3rem .65rem; border-radius: 8px; background: rgba(139,92,246,.14);
+      border: 1px solid rgba(139,92,246,.35); color: #ded4ff; font-weight: 600; }
+    .cta { display: inline-block; margin-top: 26px; padding: .8rem 1.2rem; border-radius: 12px; font-weight: 700;
+      color: #061125 !important; background: linear-gradient(90deg, #a9c7ff, #c4b5fd); text-decoration: none; }
+    .cta.ghost { background: transparent; border: 1px solid var(--line); color: var(--ink) !important; margin-left: 10px; }
+    footer { margin-top: 34px; color: #7182a8; font-size: .84rem; border-top: 1px solid var(--line); padding-top: 16px; }
+    code { background: rgba(7,11,24,.7); border: 1px solid var(--line); padding: .1rem .4rem; border-radius: 6px; font-size: .85em; }
   </style>
 </head>
 <body>
   <main>
-    <div class="eyebrow">Sasi Sundar · Project</div>
-    <h1>Chat Application</h1>
-    <p>A real-time chat application project with its implementation and setup guidance in the repository.</p>
-    <span class="stack">Full-stack JavaScript</span><br>
-    <a href="https://github.com/Sasisundar2211/Chat_Application">Explore the source code →</a>
-    <footer>Versioned project page · deployed with GitHub Pages</footer>
+    <div class="eyebrow">Sasi Sundar · AI Engineering Portfolio</div>
+    <h1>GupShup — Real-time Chat <span>× Edge AI</span></h1>
+    <p class="lede">
+      A full-stack chat application hardened end-to-end (secrets, auth, uploads,
+      realtime privacy) and extended with an <b>on-device Edge-AI pipeline</b>:
+      semantic search and retrieval-based smart replies that run entirely in the
+      browser — no API key, no cloud call, no message leaves the device.
+    </p>
+
+    <div class="badges">
+      <span class="badge ok">✓ 42 backend tests</span>
+      <span class="badge ok">✓ lint 0 warnings</span>
+      <span class="badge ok">✓ 0 vulnerabilities</span>
+      <span class="badge"><img src="https://github.com/Sasisundar2211/Chat_Application/actions/workflows/ci.yml/badge.svg" alt="CI status"></span>
+    </div>
+
+    <h2>Edge-AI pipeline (runs in your browser)</h2>
+    <div class="grid">
+      <div class="cell"><b>🧠 On-device inference</b><p>Transformers.js v4 + ONNX Runtime Web · MiniLM-L6-v2 int8 (384-dim, ~23 MB, lazy-loaded &amp; CDN-cached) · WASM SIMD with WebGPU detection.</p></div>
+      <div class="cell"><b>⚡ Semantic search</b><p>Search the open conversation by <i>meaning</i>, not keywords — live cosine-similarity bars and per-query latency telemetry.</p></div>
+      <div class="cell"><b>✨ Retrieval smart-reply</b><p>Embeds the other side's last message and ranks your own past messages as candidate replies — computed fully on-device.</p></div>
+      <div class="cell"><b>☁️ Cloud contrast path</b><p>An optional server LLM (any OpenAI-compatible endpoint) sits beside the edge path, so both paradigms ship in one UI.</p></div>
+    </div>
+
+    <h2>Full-stack engineering</h2>
+    <div class="grid">
+      <div class="cell"><b>🔒 Security hardening</b><p>Env-only secrets with boot-time validation · HS256 JWTs with expiry &amp; purpose-scoped tokens · bcrypt cost 12 · Helmet · CORS allow-list · tiered rate limits · image-only uploads with server-generated filenames (path-traversal proof).</p></div>
+      <div class="cell"><b>🔐 Private realtime</b><p>Pusher events move to server-authorized <code>private-*</code> channels — conversations are only readable by their two participants, with a polling fallback when websockets are off.</p></div>
+      <div class="cell"><b>✅ Quality gates</b><p>CI on every push: 42 Node:test cases (no DB required), ESLint 9 flat config at zero warnings, production build, and a clean <code>npm audit</code> on both packages.</p></div>
+      <div class="cell"><b>🏗️ Architecture</b><p>Express app/entry split with async error handling · deterministic conversation ids as a tested pure module · Mongoose sparse-unique index closing a request-race · derived-state React (no stale-sync effects).</p></div>
+    </div>
+
+    <h2>Stack</h2>
+    <div class="stack">
+      <span class="chip">React 18</span><span class="chip">Vite 7</span><span class="chip">ESLint 9</span>
+      <span class="chip">Express 4</span><span class="chip">MongoDB · Mongoose 9</span><span class="chip">Pusher (private channels)</span>
+      <span class="chip">JWT · bcrypt · Helmet</span><span class="chip">Transformers.js</span>
+      <span class="chip">ONNX Runtime Web</span><span class="chip">GitHub Actions CI</span>
+    </div>
+
+    <a class="cta" href="https://github.com/Sasisundar2211/Chat_Application">Explore the source →</a>
+    <a class="cta ghost" href="https://github.com/Sasisundar2211/Chat_Application#quick-start">Run it locally</a>
+
+    <footer>
+      Interactive demo runs locally in two commands (Node ≥ 20.19 + MongoDB) — see the README quick start.
+      The Edge-AI model downloads once into your browser cache (~23 MB) and never uploads your messages.
+      Deployed with GitHub Pages · built from <code>docs/</code> by GitHub Actions.
+    </footer>
   </main>
 </body>
 </html>
-

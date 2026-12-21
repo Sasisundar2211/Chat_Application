@@ -1,350 +1,391 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { ToastContainer, toast } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
+import Pusher from "pusher-js";
+
+import ChatContext from "./ChatContext";
 import Login from "./components/Login";
 import Register from "./components/Register";
 import Home from "./components/Home";
-import { Route, Routes, useNavigate } from "react-router-dom";
-import "react-toastify/dist/ReactToastify.css";
-import { ToastContainer, toast } from "react-toastify";
 
-import Pusher from "pusher-js";
+// Everything network-related is configurable; nothing is hardcoded to a
+// machine. An empty VITE_API_URL means same-origin (dev-server proxy),
+// see vite.config.js. See also frontend/.env.example.
+const BASE_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:8000").replace(
+  /\/+$/,
+  ""
+);
+const PUSHER_KEY = import.meta.env.VITE_PUSHER_KEY || "";
+const PUSHER_CLUSTER = import.meta.env.VITE_PUSHER_CLUSTER || "ap2";
 
-import ChatContext from "../ChatContext";
-import { useEffect, useState } from "react";
+// Read the session defensively: corrupt localStorage must not crash the app.
+function readStoredUser() {
+  try {
+    const raw = localStorage.getItem("chatuser");
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && parsed.token && parsed._id ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function App() {
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(readStoredUser);
   const [pendingRequest, setPendingRequest] = useState([]);
   const [acceptedRequests, setAcceptedRequest] = useState([]);
-  const [receiver, setReceiver] = useState(null);
-
-  const [messages, setMessages] = useState([]);
+  // Only the *selection* is stored; the receiver object is derived from the
+  // friend list so a removed friend can never leave a stale selection behind.
+  const [selectedConnectionId, setSelectedConnectionId] = useState(null);
+  // Messages are tagged with the conversation they belong to, so switching
+  // chats never flashes the previous conversation's messages.
+  const [messagesState, setMessagesState] = useState({
+    conversationId: null,
+    items: [],
+  });
+  const [searchResults, setSearchResults] = useState([]);
 
   const navigator = useNavigate();
-  const BASE_URL = "http://localhost:8000";
+  const location = useLocation();
 
-  const login = (email, password) => {
-    fetch(`${BASE_URL}/auth/login`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ email, password }),
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success == false) {
-          toast.error(data.message);
-        } else {
-          console.log(data);
-          // store the user in state
-          setUser(data);
-          // store the user in localstorage
-          localStorage.setItem("chatuser", JSON.stringify(data));
-          // redirect to home page
-          navigator("/home");
-        }
-      })
-      .catch((err) => {
-        toast.error(err.message);
+  const authHeaders = useCallback(
+    () => ({
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${user?.token || ""}`,
+    }),
+    [user]
+  );
+
+  // One fetch wrapper for the whole app: consistent errors, JSON handling
+  // and authentication headers everywhere.
+  const request = useCallback(
+    async (path, { method = "GET", body, headers } = {}) => {
+      const res = await fetch(`${BASE_URL}${path}`, {
+        method,
+        headers: headers || authHeaders(),
+        body: body !== undefined ? JSON.stringify(body) : undefined,
       });
+      const data = await res
+        .json()
+        .catch(() => ({ success: false, message: "Invalid server response" }));
+      if (!res.ok || data.success === false) {
+        throw new Error(data.message || `Request failed (${res.status})`);
+      }
+      return data;
+    },
+    [authHeaders]
+  );
+
+  const fetchPendingRequest = useCallback(async () => {
+    if (!user) return;
+    try {
+      const data = await request("/friends/all-pending");
+      setPendingRequest(data.friends);
+    } catch (err) {
+      toast.error(err.message);
+    }
+  }, [user, request]);
+
+  const fetchAcceptedRequests = useCallback(async () => {
+    if (!user) return;
+    try {
+      const data = await request("/friends/all-friends");
+      setAcceptedRequest(data.friends);
+    } catch (err) {
+      toast.error(err.message);
+    }
+  }, [user, request]);
+
+  // Derived state: resolve the active conversation from the friend list.
+  // Falls back to the first friend when nothing is selected (or the selected
+  // friend was removed) — no effect needed, so no stale-sync bugs.
+  const receiver = useMemo(() => {
+    if (!acceptedRequests.length) return null;
+    const connection =
+      acceptedRequests.find((c) => c.connectionId === selectedConnectionId) ||
+      acceptedRequests[0];
+    const peer =
+      user && connection.sender._id === user._id
+        ? connection.receiver
+        : connection.sender;
+    return {
+      connectionId: connection.connectionId,
+      name: peer.name,
+      receiverId: peer._id,
+      profilePic: peer.profilePic,
+    };
+  }, [acceptedRequests, selectedConnectionId, user]);
+
+  // Derived state: expose messages only when they belong to the active chat.
+  const messages = useMemo(
+    () =>
+      receiver && messagesState.conversationId === receiver.connectionId
+        ? messagesState.items
+        : [],
+    [receiver, messagesState]
+  );
+
+  const fetchMessages = useCallback(async () => {
+    if (!user || !receiver?.receiverId) return;
+    const conversationId = receiver.connectionId;
+    try {
+      const data = await request(`/messages/get-message/${receiver.receiverId}`);
+      setMessagesState({ conversationId, items: data.messages });
+    } catch (err) {
+      toast.error(err.message);
+    }
+  }, [user, receiver, request]);
+
+  const login = async (email, password) => {
+    try {
+      const data = await request("/auth/login", {
+        method: "POST",
+        body: { email, password },
+      });
+      setUser(data);
+      localStorage.setItem("chatuser", JSON.stringify(data));
+      navigator("/home");
+    } catch (err) {
+      toast.error(err.message);
+    }
   };
 
-  const signup = (email, password, name) => {
-    fetch(`${BASE_URL}/auth/signup`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ email, password, name }),
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success == false) {
-          toast.error(data.message);
-        } else {
-          toast.success(data.message);
-          navigator("/");
-        }
-      })
-      .catch((err) => {
-        toast.error(err.message);
+  const signup = async (email, password, name) => {
+    try {
+      const data = await request("/auth/signup", {
+        method: "POST",
+        body: { email, password, name },
       });
+      toast.success(data.message);
+      navigator("/");
+    } catch (err) {
+      toast.error(err.message);
+    }
   };
 
   const logout = () => {
     setUser(null);
-    localStorage.clear("chatuser");
+    setMessagesState({ conversationId: null, items: [] });
+    setSelectedConnectionId(null);
+    setPendingRequest([]);
+    setAcceptedRequest([]);
+    setSearchResults([]);
+    localStorage.removeItem("chatuser");
     navigator("/");
   };
 
-  // check if user is loggedin already then redirect them to home page
-  useEffect(() => {
-    if (localStorage.getItem("chatuser")) {
-      setUser(JSON.parse(localStorage.getItem("chatuser")));
-      navigator("/home");
+  const searchFriends = async (query) => {
+    try {
+      const data = await request("/friends/search-friend", {
+        method: "POST",
+        body: { query },
+      });
+      setSearchResults(data.users);
+      if (data.users.length === 0) toast.info("No users found");
+    } catch (err) {
+      toast.error(err.message);
     }
+  };
+
+  const sendFriendRequest = async (friendId) => {
+    try {
+      await request(`/friends/add-friend/${friendId}`, { method: "POST" });
+      toast.success("Friend request sent");
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const handleAcceptRequest = async (docid) => {
+    try {
+      await request(`/friends/accept-request/${docid}`, { method: "POST" });
+      toast.success("Request accepted");
+      await Promise.all([fetchPendingRequest(), fetchAcceptedRequests()]);
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const handleRejectRequest = async (docid) => {
+    try {
+      await request(`/friends/reject-request/${docid}`, { method: "POST" });
+      toast.success("Request rejected");
+      await fetchPendingRequest();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  const sendMessage = async (message) => {
+    const text = (message || "").trim();
+    if (!text || !receiver?.receiverId) return;
+    try {
+      await request("/messages/send-message", {
+        method: "POST",
+        body: { message: text, reciever: receiver.receiverId },
+      });
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  // Ask the backend AI endpoint for a reply suggestion; returns null (with a
+  // toast) when the server has no AI configured or the call fails.
+  const aiSuggest = async () => {
+    if (!receiver?.receiverId) return null;
+    try {
+      const data = await request("/messages/ai-suggest", {
+        method: "POST",
+        body: { reciever: receiver.receiverId },
+      });
+      return data.suggestion;
+    } catch (err) {
+      toast.error(err.message);
+      return null;
+    }
+  };
+
+  // Resolve a stored asset path ("/uploads/x.jpg") against the API origin;
+  // absolute URLs (e.g. the default avatar CDN) pass through untouched.
+  const resolveAsset = useCallback((url) => {
+    if (!url) return "";
+    if (/^https?:\/\//i.test(url)) return url;
+    return `${BASE_URL}${url.startsWith("/") ? "" : "/"}${url}`;
   }, []);
 
-  const [searchResults, setSearchResults] = useState([]);
-  // search for friend
+  // Selecting a chat stores only the connection id; the receiver object is
+  // derived (see above) so it can never go stale.
+  const selectReceiver = useCallback((connectionId) => {
+    setSelectedConnectionId(connectionId || null);
+  }, []);
 
-  const fetchPendingRequest = () => {
-    fetch(`${BASE_URL}/friends/all-pending`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: user.token,
-      },
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success == true) {
-          setPendingRequest(data.friends);
-        }
-      })
-      .catch((err) => toast.error(err.message));
-  };
+  // Send logged-in users away from the auth screens (e.g. after refresh).
+  useEffect(() => {
+    if (user && (location.pathname === "/" || location.pathname === "/register")) {
+      navigator("/home");
+    }
+  }, [user, location.pathname, navigator]);
 
-  const fetchAcceptedRequests = () => {
-    fetch(`${BASE_URL}/friends/all-friends`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: user.token,
-      },
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success == true) {
-          setAcceptedRequest(data.friends);
-        }
-      })
-      .catch((err) => toast.error(err.message));
-  };
-
-  const searchFriends = (query) => {
-    fetch(`${BASE_URL}/friends/search-friend`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: user.token,
-      },
-      body: JSON.stringify({ query }),
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success == false) {
-          toast.error(data.message);
-        } else {
-          // store all the users in state
-          setSearchResults(data.users);
-        }
-      })
-      .catch((err) => toast.error(err.message));
-  };
-
-  const handleAcceptReqeust = (docid) => {
-    fetch(`${BASE_URL}/friends/accept-request/${docid}`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: user.token,
-      },
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success == false) {
-          toast.error(data.message);
-        } else {
-          // store all the users in state
-          fetchPendingRequest();
-          fetchAcceptedRequests();
-          toast.success("Request Accepted");
-        }
-      })
-      .catch((err) => toast.error(err.message));
-  };
-
-  const fetchMessages = () => {
-    fetch(
-      `${BASE_URL}/messages/get-message/${receiver && receiver.receiverId}`,
-      {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: user.token,
-        },
-      }
-    )
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success == false) toast.err(data.message);
-        else setMessages(data.messeges);
-      })
-      .catch((err) => console.log(err.message));
-  };
-
-  const sendMessage = (message) => {
-    if (message.length == 0) return;
-
-    fetch(`${BASE_URL}/messages/send-message`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: user.token,
-      },
-      body: JSON.stringify({
-        message,
-        reciever: receiver.receiverId,
-      }),
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success == false) toast.error(data.message);
-      })
-      .catch((err) => toast.error(err.message));
-  };
-
-  const handleRejectReqeust = (docid) => {
-    fetch(`${BASE_URL}/friends/reject-request/${docid}`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: user.token,
-      },
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success == false) {
-          toast.error(data.message);
-        } else {
-          // store all the users in state
-          fetchPendingRequest();
-          fetchAcceptedRequests();
-          toast.success("Request Accepted");
-        }
-      })
-      .catch((err) => toast.error(err.message));
-  };
-
-  // if user is coming in website first time then fetch all the pending and accepted request
+  // Initial data load whenever the session changes.
   useEffect(() => {
     if (user) {
+      // Async IIFE: fetching data in an effect is the intended React
+      // pattern; the setState happens after the network response.
+      (async () => {
+        await Promise.all([fetchPendingRequest(), fetchAcceptedRequests()]);
+      })();
+    }
+  }, [user, fetchPendingRequest, fetchAcceptedRequests]);
+
+  // Load messages whenever the conversation changes. (Clearing the old
+  // conversation's messages happens implicitly: `messages` is derived and
+  // only returns items tagged with the active conversation.)
+  useEffect(() => {
+    if (user && receiver?.receiverId) {
+      (async () => {
+        await fetchMessages();
+      })();
+    }
+  }, [user, receiver, fetchMessages]);
+
+  // Realtime: one Pusher connection with private channels (server-authorized).
+  // Without a configured key, fall back to light polling so chat still works.
+  useEffect(() => {
+    if (!user) return undefined;
+    const connectionId = receiver?.connectionId;
+
+    if (!PUSHER_KEY) {
+      if (!connectionId) return undefined;
+      const timer = setInterval(fetchMessages, 4000);
+      return () => clearInterval(timer);
+    }
+
+    const pusher = new Pusher(PUSHER_KEY, {
+      cluster: PUSHER_CLUSTER,
+      authEndpoint: `${BASE_URL}/pusher/auth`,
+      auth: { headers: { Authorization: `Bearer ${user.token}` } },
+    });
+
+    const userChannel = pusher.subscribe(`private-user-${user._id}`);
+    const onFriendRequest = () => fetchPendingRequest();
+    const onFriendAccepted = () => {
       fetchPendingRequest();
       fetchAcceptedRequests();
-    }
-  }, [user]);
-
-  // Subscribe the pusher channel when website is laoded first time
-  useEffect(() => {
-    let pusher = new Pusher("1065a8c69d5666b3674f", {
-      cluster: "ap2",
-    });
-    // 1. subscribed the channel
-    let channel = pusher.subscribe("new-messege-channel");
-    // 2. Bind with a specific event inside this cahnnel
-    channel.bind("messege-added", (data) => {
-      // check if this data belongs to us
-      if (receiver.connectionId == data.messageId) {
-        // create a new array in which all the previouse elements of array + new data will be there
-        setMessages((previousState) => [...previousState, data]);
-      }
-    });
-
-    // syntax to provide the cleanup function
-    return () => {
-      pusher.unsubscribe("new-messege-channel");
     };
-  }, [receiver]);
+    userChannel.bind("friend-request", onFriendRequest);
+    userChannel.bind("friend-request-accepted", onFriendAccepted);
 
-  // Subscribe to pusher so that you can get the updated Friend Reqeusts
-  useEffect(() => {
-    let pusher = new Pusher("1065a8c69d5666b3674f", {
-      cluster: "ap2",
-    });
-    // 1. subscribed the channel
-    let channel = pusher.subscribe("new-messege-channel");
-    // 2. Bind with a specific event inside this cahnnel
-    channel.bind("friend-request", (data) => {
-      // if you are receiver in the coming pending friend reqjuest then this belongs to you
-      if (user._id == data.receiver) {
-        setPendingRequest((prev) => [...prev, data]);
+    let conversationChannel = null;
+    const onMessage = (data) => {
+      if (connectionId && data.messageId === connectionId) {
+        setMessagesState((prev) => {
+          // Ignore events that arrive for a conversation we have switched
+          // away from, and deduplicate by id.
+          if (prev.conversationId !== connectionId) return prev;
+          if (prev.items.some((m) => m._id === data._id)) return prev;
+          return { ...prev, items: [...prev.items, data] };
+        });
       }
-    });
-
-    channel.bind("friend-request-accepted", (data) => {
-      // if the friend reqjuest is accepted and in received we are presetn as a sender it measn this
-      // is the request that we sent and receiver has accepted so we should update in real time
-      if (user._id == data.sender._id) {
-        console.log(data);
-        setAcceptedRequest((prev) => [...prev, data]);
-      }
-    });
-
-    // syntax to provide the cleanup function
-    return () => {
-      pusher.unsubscribe("new-messege-channel");
     };
-  }, [user]);
-
-  useEffect(() => {
-    if (acceptedRequests.length > 0) {
-      // conecctionId, name
-      const connectionId = acceptedRequests[0].connectionId;
-      const name =
-        user._id == acceptedRequests[0].sender._id
-          ? acceptedRequests[0].receiver.name
-          : acceptedRequests[0].sender.name;
-      const receiverId =
-        acceptedRequests[0].sender._id == user._id
-          ? acceptedRequests[0].receiver._id
-          : acceptedRequests[0].sender._id;
-
-      const profilePic =
-        acceptedRequests[0].sender._id == user._id
-          ? acceptedRequests[0].receiver.profilePic
-          : acceptedRequests[0].sender.profilePic;
-
-      setReceiver({ connectionId, name, receiverId, profilePic });
+    if (connectionId) {
+      conversationChannel = pusher.subscribe(
+        `private-conversation-${connectionId}`
+      );
+      conversationChannel.bind("message-added", onMessage);
     }
-  }, [acceptedRequests]);
 
-  // fetch all the messages everytime when the receiver state is chagned
-  useEffect(() => {
-    if (user) {
-      fetchMessages();
-    }
-  }, [receiver, user]);
+    return () => {
+      if (conversationChannel) {
+        conversationChannel.unbind("message-added", onMessage);
+        pusher.unsubscribe(conversationChannel.name);
+      }
+      userChannel.unbind("friend-request", onFriendRequest);
+      userChannel.unbind("friend-request-accepted", onFriendAccepted);
+      pusher.unsubscribe(userChannel.name);
+      pusher.disconnect();
+    };
+  }, [
+    user,
+    receiver?.connectionId,
+    fetchPendingRequest,
+    fetchAcceptedRequests,
+    fetchMessages,
+  ]);
 
-  // function that will upload the file
+  const contextValue = {
+    login,
+    signup,
+    logout,
+    user,
+    setUser,
+    searchFriends,
+    searchResults,
+    sendFriendRequest,
+    fetchPendingRequest,
+    fetchAcceptedRequests,
+    BASE_URL,
+    resolveAsset,
+    pendingRequest,
+    acceptedRequests,
+    handleAcceptRequest,
+    handleRejectRequest,
+    receiver,
+    selectReceiver,
+    sendMessage,
+    messages,
+    aiSuggest,
+  };
 
   return (
     <div>
-      <ChatContext.Provider
-        value={{
-          login,
-          signup,
-          logout,
-          user,
-          searchFriends,
-          searchResults,
-          fetchPendingRequest,
-          BASE_URL,
-          fetchAcceptedRequests,
-          pendingRequest,
-          acceptedRequests,
-          handleAcceptReqeust,
-          handleRejectReqeust,
-          receiver,
-          setReceiver,
-          sendMessage,
-          messages,
-          setUser,
-        }}
-      >
-        <ToastContainer />
+      <ChatContext.Provider value={contextValue}>
+        <ToastContainer position="top-right" autoClose={3000} />
         <Routes>
           <Route path="/" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/home" element={<Home />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </ChatContext.Provider>
     </div>

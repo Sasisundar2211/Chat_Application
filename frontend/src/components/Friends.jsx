@@ -1,28 +1,26 @@
 import FriendCard from "./FriendCard";
-import ChatContext from "../../ChatContext";
+import ChatContext from "../ChatContext";
 import { useContext } from "react";
 
 import Modal from "./Modal";
 import PendingModal from "./PendingModal";
+
 export default function Friends() {
   const { pendingRequest, acceptedRequests, user } = useContext(ChatContext);
 
   return (
-    <div
-      className="p-2"
-      style={{ border: "1px solid #d5d5d5", backgroundColor: "lightgrey" }}
-    >
+    <div className="p-2 friends-section">
       <button
-        type="button "
-        className="btn btn-primary btn-sm "
+        type="button"
+        className="btn btn-primary btn-sm"
         data-bs-toggle="modal"
         data-bs-target="#exampleModal"
       >
-        Search a Freind
+        Search a Friend
       </button>
 
       <button
-        type="button "
+        type="button"
         className="btn btn-warning btn-sm mx-2"
         data-bs-toggle="modal"
         data-bs-target="#pendingdiv"
@@ -33,23 +31,24 @@ export default function Friends() {
       <Modal />
       <PendingModal />
 
-      {acceptedRequests.map((item, index) => (
-        <FriendCard
-          key={index}
-          name={
-            item.sender._id == user._id ? item.receiver.name : item.sender.name
-          }
-          receiverId={
-            item.sender._id == user._id ? item.receiver._id : item.sender._id
-          }
-          profilePic={
-            item.sender._id == user._id
-              ? item.receiver.profilePic
-              : item.sender.profilePic
-          }
-          connectionId={item.connectionId}
-        />
-      ))}
+      {acceptedRequests.map((item) => {
+        const iAmSender = item.sender._id === user?._id;
+        const peer = iAmSender ? item.receiver : item.sender;
+        return (
+          <FriendCard
+            key={item._id}
+            name={peer.name}
+            profilePic={peer.profilePic}
+            connectionId={item.connectionId}
+          />
+        );
+      })}
+
+      {acceptedRequests.length === 0 ? (
+        <p className="text-muted small mt-2 mb-0">
+          No friends yet — search for someone to get started.
+        </p>
+      ) : null}
     </div>
   );
 }

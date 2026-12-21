@@ -1,99 +1,55 @@
-import { useRef } from "react";
-import { useEffect } from "react";
-import { useContext } from "react";
-import ChatContext from "../../ChatContext";
-
-const senderStyles = {
-  backgroundColor: "lightpink",
-  width: "fit-content",
-  padding: 7,
-  borderRadius: 10,
-  borderBottomRightRadius: 0,
-  margin: 10,
-  marginBottom: 0,
-};
-
-const receiverStyles = {
-  backgroundColor: "lightblue",
-  width: "fit-content",
-  padding: 7,
-  borderRadius: 10,
-  borderTopLeftRadius: 0,
-  margin: 10,
-};
+import { useContext, useEffect, useRef } from "react";
+import ChatContext from "../ChatContext";
 
 export default function Messages() {
   const { messages, user } = useContext(ChatContext);
+  const endMessageRef = useRef(null);
+
+  // Scroll to the newest message whenever the list changes.
+  useEffect(() => {
+    endMessageRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
 
   const formatTime = (timeString) => {
-    const dateObject = new Date(timeString);
+    const date = new Date(timeString);
+    if (Number.isNaN(date.getTime())) return "";
 
-    // Try to Format the Time
-    let hours = dateObject.getHours();
-    let minutes = dateObject.getMinutes();
+    let hours = date.getHours();
+    const minutes = String(date.getMinutes()).padStart(2, "0");
     let period = "am";
     if (hours >= 12) {
       period = "pm";
-
-      if (hours > 12) {
-        hours = hours - 12;
-      }
+      if (hours > 12) hours -= 12;
     }
+    if (hours === 0) hours = 12;
 
-    if (hours == 0) hours = 12;
-
-    return `${dateObject.toDateString()} at ${hours}:${minutes} ${period} `;
+    return `${date.toDateString()} at ${hours}:${minutes} ${period}`;
   };
 
-  const endMesageRef = useRef(null);
-
-  useEffect(() => {
-    if (endMesageRef.current) {
-      endMesageRef.current.scrollIntoView();
-    }
-  }, [endMesageRef]);
-
-  if (endMesageRef.current) {
-    endMesageRef.current.scrollIntoView();
+  if (messages.length === 0) {
+    return (
+      <div
+        className="p-3 d-flex align-items-center justify-content-center"
+        style={{ height: "570px", color: "var(--muted)" }}
+      >
+        No messages yet — say hello!
+      </div>
+    );
   }
 
   return (
-    <div className="p-3" style={{ height: "570px", overflow: "scroll" }}>
+    <div className="p-3" style={{ height: "570px", overflow: "auto" }}>
       {messages.map((item, index) => {
-        return item.sender == user._id ? (
-          <div
-            key={index}
-            ref={index == messages.length - 1 ? endMesageRef : null}
-          >
-            <div style={{ display: "flex", justifyContent: "end" }}>
-              <p style={senderStyles}>{item.message}</p>
+        const mine = item.sender == user?._id;
+        const isLast = index === messages.length - 1;
+        return (
+          <div key={item._id || index} ref={isLast ? endMessageRef : null}>
+            <div className={`bubble ${mine ? "bubble-mine" : "bubble-theirs"}`}>
+              {item.message}
             </div>
             <p
-              style={{
-                color: "grey",
-                fontSize: "12px",
-                textAlign: "right",
-                marginRight: "10px",
-              }}
-            >
-              {formatTime(item.createdAt)}
-            </p>
-          </div>
-        ) : (
-          <div
-            key={index}
-            ref={index == messages.length - 1 ? endMesageRef : null}
-          >
-            <div>
-              <p style={receiverStyles}>{item.message}</p>
-            </div>
-            <p
-              style={{
-                color: "grey",
-                fontSize: "12px",
-                textAlign: "left",
-                marginRight: "10px",
-              }}
+              className={`chat-meta ${mine ? "text-end me-2" : "ms-2"}`}
+              style={{ marginTop: 0 }}
             >
               {formatTime(item.createdAt)}
             </p>

@@ -1,4 +1,5 @@
-import React from "react";
+import { useContext } from "react";
+import ChatContext from "../ChatContext";
 
 export default function SearchResultCard({
   name,
@@ -7,6 +8,8 @@ export default function SearchResultCard({
   friendId,
   profilePic,
 }) {
+  const { resolveAsset } = useContext(ChatContext);
+
   return (
     <div className="card p-2 my-2" style={{ width: "100%" }}>
       <div className="row">
@@ -15,12 +18,17 @@ export default function SearchResultCard({
             className="rounded-circle mt-1"
             width={30}
             height={30}
-            src={profilePic}
+            src={resolveAsset(profilePic)}
+            alt=""
           />
-          <p className="mx-2 mt-1">{name}</p>
-          <p className="mx-2 mt-1">{email}</p>
+          <div>
+            <p className="mx-2 mt-1 mb-0">{name}</p>
+            <p className="mx-2 mb-0 text-muted" style={{ fontSize: "0.85em" }}>
+              {email}
+            </p>
+          </div>
         </div>
-        <div className="col col-4">
+        <div className="col col-4 d-flex align-items-center justify-content-end">
           <button
             onClick={() => sendRequest(friendId)}
             className="btn btn-primary btn-sm"

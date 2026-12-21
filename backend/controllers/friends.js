@@ -1,175 +1,146 @@
 const User = require("../modals/ChatUser");
 const Friends = require("../modals/Friends");
-const dotenv = require("dotenv");
-const Pusher = require("pusher");
+const { buildConnectionId, normalizeId } = require("../utils/ids");
+const { triggerUser } = require("../services/pusher");
 
-dotenv.config();
+function invalid(res, message, status = 400) {
+  return res.status(status).json({ success: false, message });
+}
 
-const pusher = new Pusher({
-  appId: process.env.appId,
-  key: process.env.key,
-  secret: process.env.secret,
-  cluster: process.env.cluster,
-  useTLS: true,
-});
+// Full-text search over name/email. Returns a bounded list without the
+// password field (password has select:false in the schema anyway).
+const searchFriend = async (req, res) => {
+  const { query } = req.body || {};
+  if (typeof query !== "string" || !query.trim()) {
+    return invalid(res, "Search query is required");
+  }
 
-// Pending: We have to optimise this so that it will find the pattern not compare them
-const searchFriend = (req, res) => {
-  const { query } = req.body;
-  User.find({ $text: { $search: query } })
-    .then((users) => {
-      res.status(200).json({ success: true, users });
-    })
-    .catch((err) =>
-      res.status(500).json({ success: false, message: err.message })
-    );
+  const users = await User.find({ $text: { $search: query.trim().slice(0, 100) } })
+    .limit(20);
+
+  const myId = normalizeId(req.user._id, "user id");
+  return res.json({
+    success: true,
+    users: users.filter((u) => String(u._id) !== myId),
+  });
 };
 
-// API: That will create the Friend
 const addFriend = async (req, res) => {
-  const { friendid } = req.params;
-
-  // 1. check if user with this friendid exist or not
+  let friendId;
   try {
-    const friend = await User.findById(friendid);
-
-    // check if loggedin user nad friend id same
-    if (req.user._id == friendid)
-      return res.status(400).json({
-        success: false,
-        message: "You cannot send request to yourself",
-      });
-
-    if (!friend) {
-      return res
-        .status(400)
-        .json({ success: false, message: "No user Found by this Id" });
-    }
-
-    // generating the unique id by combinng both the user ids
-    let connectionId;
-    if (req.user._id > friendid) connectionId = req.user._id + friendid;
-    else connectionId = friendid + req.user._id;
-
-    const alreadyInConnection = await Friends.findOne({
-      connectionId: connectionId,
-      $or: [{ status: "Pending" }, { status: "Accepted" }],
-    });
-
-    // 2. Check if Both are already friends ( Complex Query )
-    // const alreadyInConnection = await Friends.findOne({
-    //   $or: [{ status: "Pending" }, { status: "Accepted" }],
-    //   $or: [
-    //     {
-    //       sender: req.user._id,
-    //       receiver: friendid,
-    //     },
-    //     {
-    //       sender: friendid,
-    //       receiver: req.user._id,
-    //     },
-    //   ],
-    // });
-
-    if (alreadyInConnection)
-      return res
-        .status(400)
-        .json({ success: false, message: "Already in Friends" });
-
-    // addign the new friend in the database
-    const newFriend = await Friends.create({
-      sender: req.user._id,
-      receiver: friendid,
-      connectionId: connectionId,
-    });
-    // searching that new freind again so that we can populate it ( newFriend._id == documentId)
-    const newFriendComplete = await Friends.findById(newFriend._id).populate(
-      "sender"
-    );
-
-    console.log("Hitting the Channel");
-    pusher.trigger("new-messege-channel", "friend-request", newFriendComplete);
-
-    return res
-      .status(200)
-      .json({ success: true, message: "Friend Request Sent" });
+    friendId = normalizeId(req.params.friendid, "friend id");
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return invalid(res, err.message);
   }
+
+  const myId = normalizeId(req.user._id, "user id");
+  if (friendId === myId) {
+    return invalid(res, "You cannot send a request to yourself");
+  }
+
+  const friend = await User.findById(friendId).select("_id");
+  if (!friend) {
+    return invalid(res, "No user found with that id", 404);
+  }
+
+  const connectionId = buildConnectionId(myId, friendId);
+
+  const existing = await Friends.findOne({
+    connectionId,
+    $or: [{ status: "Pending" }, { status: "Accepted" }],
+  });
+  if (existing) {
+    return invalid(res, "A request between you two already exists", 409);
+  }
+
+  let newFriend;
+  try {
+    newFriend = await Friends.create({
+      sender: myId,
+      receiver: friendId,
+      connectionId,
+      liveConnectionId: connectionId,
+    });
+  } catch (err) {
+    // Unique index on liveConnectionId closes the race window.
+    if (err.code === 11000) {
+      return invalid(res, "A request between you two already exists", 409);
+    }
+    throw err;
+  }
+
+  const populated = await Friends.findById(newFriend._id).populate("sender");
+  await triggerUser(friendId, "friend-request", populated);
+
+  return res.status(201).json({ success: true, message: "Friend request sent" });
 };
 
-// API : This will return you all your friends Who are Connected or Pending
 const giveConnectedFriends = async (req, res) => {
-  try {
-    const friends = await Friends.find({
-      status: "Accepted",
-      $or: [{ sender: req.user._id }, { receiver: req.user._id }],
-    }).populate("sender receiver");
-    return res.status(200).json({ success: true, friends });
-  } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
-  }
+  const friends = await Friends.find({
+    status: "Accepted",
+    $or: [{ sender: req.user._id }, { receiver: req.user._id }],
+  }).populate("sender receiver");
+
+  return res.json({ success: true, friends });
 };
 
 const fetchPendingRequest = async (req, res) => {
-  try {
-    const friends = await Friends.find({
-      status: "Pending",
-      receiver: req.user._id,
-    }).populate("sender");
+  const friends = await Friends.find({
+    status: "Pending",
+    receiver: req.user._id,
+  }).populate("sender");
 
-    console.log("Pending", friends);
-    return res.status(200).json({ success: true, friends });
-  } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
-  }
+  return res.json({ success: true, friends });
 };
 
-// accept request
-const accpetFriendRequest = async (req, res) => {
+const acceptFriendRequest = async (req, res) => {
+  let docId;
   try {
-    const { docid } = req.params;
-
-    const result = await Friends.findOneAndUpdate(
-      { _id: docid, receiver: req.user._id },
-      { status: "Accepted" }
-    );
-
-    if (!result) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Invalid Request" });
-    }
-
-    // fethc the again in order to populate and send the dat
-    const acceptedReqeust = await Friends.findById(docid).populate(
-      "receiver sender"
-    );
-
-    pusher.trigger(
-      "new-messege-channel",
-      "friend-request-accepted",
-      acceptedReqeust
-    );
-
-    return res.status(200).json({ success: true, message: "Request Accepted" });
+    docId = normalizeId(req.params.docid, "request id");
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return invalid(res, err.message);
   }
-};
 
-const rejectFriendRequest = async (req, res) => {
-  const { docid } = req.params;
-
+  // Only the receiver may accept, and only while the request is Pending —
+  // this prevents flipping an existing friendship to Rejected.
   const result = await Friends.findOneAndUpdate(
-    { _id: docid, receiver: req.user._id },
-    { status: "Rejected" }
+    { _id: docId, receiver: req.user._id, status: "Pending" },
+    { status: "Accepted" },
+    { new: true }
   );
 
   if (!result) {
-    return res.status(400).json({ success: false, message: "Invalid Request" });
+    return invalid(res, "Invalid or already handled request");
   }
-  return res.status(200).json({ success: true, message: "Request Accepted" });
+
+  const populated = await Friends.findById(result._id).populate(
+    "sender receiver"
+  );
+  await triggerUser(String(populated.sender._id), "friend-request-accepted", populated);
+  await triggerUser(String(populated.receiver._id), "friend-request-accepted", populated);
+
+  return res.json({ success: true, message: "Request accepted" });
+};
+
+const rejectFriendRequest = async (req, res) => {
+  let docId;
+  try {
+    docId = normalizeId(req.params.docid, "request id");
+  } catch (err) {
+    return invalid(res, err.message);
+  }
+
+  const result = await Friends.findOneAndUpdate(
+    { _id: docId, receiver: req.user._id, status: "Pending" },
+    { status: "Rejected", $unset: { liveConnectionId: "" } },
+    { new: true }
+  );
+
+  if (!result) {
+    return invalid(res, "Invalid or already handled request");
+  }
+
+  return res.json({ success: true, message: "Request rejected" });
 };
 
 module.exports = {
@@ -177,14 +148,6 @@ module.exports = {
   addFriend,
   giveConnectedFriends,
   fetchPendingRequest,
-  accpetFriendRequest,
+  acceptFriendRequest,
   rejectFriendRequest,
 };
-
-// Umesh
-// eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJfaWQiOiI2NTI5NmZhMGJmY2U3OTExZmI5YjI3NzUiLCJuYW1lIjoiVW1lc2giLCJpYXQiOjE2OTcyMTQ0MDZ9.yK96bDhXVdas88femeHyvhLVBPuWQsf5y5fX72MaFJc
-
-// Umesh -> Ashish
-
-// Ashih Kumar
-// eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJfaWQiOiI2NTI0MzBkMDdhODhiYjEzNWZkNWJmYjMiLCJuYW1lIjoiQXNoaXNoIEt1bWFyIiwiaWF0IjoxNjk3MjE2MzI1fQ.vSidwzKFNV_riTyINNPA8yeB0ZiGr7yP_Saa1mIL91M
