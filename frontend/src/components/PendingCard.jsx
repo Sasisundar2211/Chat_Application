@@ -1,34 +1,34 @@
 import { useContext } from "react";
-import ChatContext from "../../ChatContext";
+import ChatContext from "../ChatContext";
 
 export default function PendingCard({ name, email, docId }) {
-  const { handleAcceptReqeust, handleRejectReqeust } = useContext(ChatContext);
+  const { handleAcceptRequest, handleRejectRequest } = useContext(ChatContext);
 
   return (
-    <div className="card p-2" style={{ width: "100%", borderRadius: 0 }}>
+    <div className="card p-2" style={{ width: "100%", borderRadius: 10 }}>
       <div className="row">
         <div className="col col-6">
-          <p className="mx-2 mt-1">{name}</p>
-          <p className="mx-2 mt-1">{email}</p>
+          <p className="mx-2 mt-1 mb-0">{name}</p>
+          <p className="mx-2 mt-1 mb-0 text-muted" style={{ fontSize: "0.85em" }}>
+            {email}
+          </p>
         </div>
 
         <div className="col col-3">
           <button
             className="btn btn-sm btn-success"
-            onClick={() => handleAcceptReqeust(docId)}
+            onClick={() => handleAcceptRequest(docId)}
           >
-            {" "}
-            <i className="fa-solid fa-check"></i> Accept
+            ✓ Accept
           </button>
         </div>
 
         <div className="col col-3">
           <button
-            onClick={() => handleRejectReqeust(docId)}
+            onClick={() => handleRejectRequest(docId)}
             className="btn btn-sm btn-danger"
           >
-            {" "}
-            <i className="fa-solid fa-xmark"></i> Reject
+            ✕ Reject
           </button>
         </div>
       </div>

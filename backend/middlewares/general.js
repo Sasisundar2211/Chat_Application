@@ -1,18 +1,14 @@
-const jwt = require("jsonwebtoken");
+const { verifyAccessToken } = require("../utils/tokens");
 
+// Attaches the verified token payload to req.user for downstream handlers.
 function isLoggedIn(req, res, next) {
-  const token = req.headers.authorization;
-
   try {
-    const data = jwt.verify(token, "ABC1234");
-
-    // Injecting the dat inside the request so that the next controllor can access this injected data this is the
-    // method for passing the data from  middleware to controllor
-    req.user = data;
+    req.user = verifyAccessToken(req.headers.authorization);
     return next();
-    // after you can write your logic
   } catch (err) {
-    return res.status(401).json({ success: false, message: err.message });
+    return res
+      .status(401)
+      .json({ success: false, message: "Invalid or expired token" });
   }
 }
 

@@ -1,6 +1,5 @@
-import React, { useContext, useState } from "react";
-import { toast } from "react-toastify";
-import ChatContext from "../../ChatContext";
+import { useContext } from "react";
+import ChatContext from "../ChatContext";
 import PendingCard from "./PendingCard";
 
 export default function PendingModal() {
@@ -8,20 +7,17 @@ export default function PendingModal() {
 
   return (
     <>
-      {/* Button trigger modal */}
-
-      {/* Modal */}
       <div
         className="modal fade"
         id="pendingdiv"
         tabIndex={-1}
-        aria-labelledby="exampleModalLabel"
+        aria-labelledby="pendingModalLabel"
         aria-hidden="true"
       >
         <div className="modal-dialog">
           <div className="modal-content">
             <div className="modal-header">
-              <h1 className="modal-title fs-5" id="exampleModalLabel">
+              <h1 className="modal-title fs-5" id="pendingModalLabel">
                 Pending Requests
               </h1>
               <button
@@ -32,13 +28,15 @@ export default function PendingModal() {
               />
             </div>
             <div className="modal-body p-2">
-              {pendingRequest.length == 0 ? <p>No Pending Requests</p> : null}
-              {pendingRequest.map((item, index) => (
+              {pendingRequest.length === 0 ? (
+                <p className="text-muted mb-0">No pending requests</p>
+              ) : null}
+              {pendingRequest.map((item) => (
                 <PendingCard
-                  key={index}
+                  key={item._id}
                   email={item.sender?.email}
                   name={item.sender?.name}
-                  docId={item?._id}
+                  docId={item._id}
                 />
               ))}
             </div>

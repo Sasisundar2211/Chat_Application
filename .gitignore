@@ -1,0 +1,27 @@
+# OS / editor junk
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Dependencies & builds
+node_modules/
+dist/
+build/
+coverage/
+
+# Environment files (keep the examples and the dev defaults — they hold no
+# secrets, just URLs and empty keys)
+.env
+.env.*
+!.env.example
+!.env.development
+
+# Logs
+*.log
+npm-debug.log*
+
+# Runtime uploads — user content never belongs in git
+backend/uploads/*
+!backend/uploads/.gitkeep
+backend/public/

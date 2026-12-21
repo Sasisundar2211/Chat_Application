@@ -1,13 +1,13 @@
-import React from "react";
 import Friends from "./Friends";
-
 import UserProfileCard from "./UserProfileCard";
+import EdgeAIPanel from "./EdgeAIPanel";
 
 export default function LeftSideBar() {
   return (
-    <div style={{ border: "1px solid #d5d5d5", padding: 0 }}>
+    <div className="side-panel">
       <UserProfileCard />
       <Friends />
+      <EdgeAIPanel />
     </div>
   );
 }

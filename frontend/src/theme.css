@@ -1,0 +1,334 @@
+/* ── GupShup premium dark theme ──────────────────────────────────────
+   A high-contrast, glassmorphic dark UI layered over Bootstrap 5.
+   Loaded after the CDN stylesheet so equal-specificity rules win. */
+
+:root {
+  --bg-0: #070b18;
+  --bg-1: #0c1226;
+  --bg-2: #121a35;
+  --glass: rgba(16, 23, 48, 0.82);
+  --line: rgba(148, 163, 216, 0.18);
+  --text: #e7ecff;
+  --muted: #93a3cc;
+  --accent: #6ea8ff;
+  --accent-2: #8b5cf6;
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --err: #f87171;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2b3763 transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #2b3763;
+  border-radius: 8px;
+}
+
+body {
+  background:
+    radial-gradient(1100px 600px at 12% -10%, rgba(124, 58, 237, 0.28), transparent 60%),
+    radial-gradient(900px 500px at 110% 10%, rgba(56, 189, 248, 0.18), transparent 55%),
+    var(--bg-0);
+  color: var(--text);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh;
+}
+
+/* ── surfaces ─────────────────────────────────────────────────────── */
+.card {
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--text);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(10px);
+}
+
+.side-panel {
+  border: 1px solid var(--line) !important;
+  border-radius: 16px;
+  background: var(--glass);
+  overflow: hidden;
+  min-width: 300px;
+}
+
+.chat-shell {
+  border: 1px solid var(--line) !important;
+  border-radius: 16px;
+  overflow: hidden;
+  background: rgba(9, 14, 32, 0.6);
+}
+
+.friends-section {
+  border: 1px solid var(--line) !important;
+  background: rgba(10, 16, 36, 0.65) !important;
+}
+
+.chat-header {
+  background: linear-gradient(90deg, rgba(124, 58, 237, 0.25), rgba(56, 189, 248, 0.12)) !important;
+  border-bottom: 1px solid var(--line);
+}
+
+.text-muted {
+  color: var(--muted) !important;
+}
+
+/* ── controls ─────────────────────────────────────────────────────── */
+.form-control,
+.edge-input {
+  background: rgba(7, 11, 24, 0.8);
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+
+.form-control:focus,
+.edge-input:focus {
+  background: rgba(7, 11, 24, 0.95);
+  border-color: var(--accent);
+  color: var(--text);
+  box-shadow: 0 0 0 0.2rem rgba(110, 168, 255, 0.18);
+}
+
+.form-control::placeholder,
+.edge-input::placeholder {
+  color: var(--muted);
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent-2), #4f46e5);
+  border: none;
+  font-weight: 600;
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+  background: linear-gradient(135deg, #7c3aed, #4338ca);
+  border: none;
+}
+
+.btn-outline-light {
+  border-color: var(--line);
+  color: var(--text);
+}
+
+.btn-outline-light:hover {
+  background: rgba(110, 168, 255, 0.16);
+  color: var(--text);
+}
+
+/* ── messages ─────────────────────────────────────────────────────── */
+.bubble {
+  width: fit-content;
+  max-width: 70%;
+  padding: 8px 12px;
+  border-radius: 14px;
+  margin: 10px;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.bubble-mine {
+  margin-left: auto;
+  margin-bottom: 0;
+  background: linear-gradient(135deg, #7c3aed, #4f46e5);
+  color: #fff;
+  border-bottom-right-radius: 4px;
+}
+
+.bubble-theirs {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-bottom-left-radius: 4px;
+}
+
+.chat-meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.send-bar {
+  background: rgba(7, 11, 24, 0.92) !important;
+  border-top: 1px solid var(--line);
+  backdrop-filter: blur(8px);
+}
+
+/* ── modal ────────────────────────────────────────────────────────── */
+.modal-content {
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+
+.modal-header,
+.modal-footer {
+  border-color: var(--line);
+}
+
+/* ── Edge AI panel ────────────────────────────────────────────────── */
+.edge-panel {
+  margin-top: 10px;
+  padding: 12px;
+  border-top: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(124, 58, 237, 0.12), transparent 70%);
+}
+
+.edge-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.edge-title {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.edge-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.badge-edge-idle {
+  background: rgba(147, 163, 204, 0.18);
+  color: var(--muted);
+}
+
+.badge-edge-loading {
+  background: rgba(251, 191, 36, 0.18);
+  color: var(--warn);
+}
+
+.badge-edge-ready {
+  background: rgba(52, 211, 153, 0.16);
+  color: var(--ok);
+}
+
+.badge-edge-error {
+  background: rgba(248, 113, 113, 0.16);
+  color: var(--err);
+}
+
+.edge-sub {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+
+.edge-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(147, 163, 204, 0.2);
+  overflow: hidden;
+  margin: 8px 0;
+}
+
+.edge-progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-2), var(--accent));
+  transition: width 0.2s ease;
+}
+
+.edge-error {
+  font-size: 12px;
+  color: var(--err);
+  word-break: break-word;
+}
+
+.edge-input {
+  width: 100%;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 13px;
+  margin-top: 6px;
+}
+
+.edge-telemetry {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.edge-hint {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+
+.edge-results {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.edge-result {
+  background: rgba(7, 11, 24, 0.7);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.edge-result-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.edge-result-score {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.edge-result-bar {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(147, 163, 204, 0.18);
+  overflow: hidden;
+  margin: 6px 0;
+}
+
+.edge-result-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-2), var(--accent));
+}
+
+.edge-result-text {
+  font-size: 13px;
+  margin: 0;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ── misc ─────────────────────────────────────────────────────────── */
+a {
+  color: var(--accent);
+}
+
+img[alt="Profile"],
+img[alt="Sign in"],
+img[alt="Create account"] {
+  border-radius: 16px;
+}

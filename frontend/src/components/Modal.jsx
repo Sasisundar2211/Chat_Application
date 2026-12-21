@@ -1,36 +1,19 @@
-import React, { useContext, useState } from "react";
-import { toast } from "react-toastify";
-import ChatContext from "../../ChatContext";
+import { useContext, useState } from "react";
+import ChatContext from "../ChatContext";
 import SearchResultCard from "./SearchResultCard";
+
 export default function Modal() {
   const [query, setQuery] = useState("");
-  const { searchFriends, searchResults, BASE_URL, user } =
+  const { searchFriends, searchResults, sendFriendRequest } =
     useContext(ChatContext);
 
-  const sendRequest = (friendId) => {
-    fetch(`${BASE_URL}/friends/add-friend/${friendId}`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: user.token,
-      },
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success == false) {
-          toast.error(data.message);
-        } else {
-          toast.success("Freind Request Sent");
-        }
-      })
-      .catch((err) => toast.error(err.message));
+  const submitSearch = (event) => {
+    event.preventDefault();
+    if (query.trim()) searchFriends(query);
   };
 
   return (
     <>
-      {/* Button trigger modal */}
-
-      {/* Modal */}
       <div
         className="modal fade"
         id="exampleModal"
@@ -42,7 +25,7 @@ export default function Modal() {
           <div className="modal-content">
             <div className="modal-header">
               <h1 className="modal-title fs-5" id="exampleModalLabel">
-                Modal title
+                Find friends
               </h1>
               <button
                 type="button"
@@ -52,26 +35,27 @@ export default function Modal() {
               />
             </div>
             <div className="modal-body">
-              <div className="d-flex justify-content-between my-2 ">
-                <input
-                  onChange={(e) => setQuery(e.currentTarget.value)}
-                  className="border-1 px-2"
-                  style={{ outline: "none", width: "80%" }}
-                  placeholder="Search by Name of Email"
-                />
-                <button
-                  onClick={() => searchFriends(query)}
-                  className="btn btn-primary btn-sm"
-                >
-                  Search
-                </button>
-              </div>
+              <form onSubmit={submitSearch}>
+                <div className="d-flex justify-content-between my-2">
+                  <input
+                    onChange={(e) => setQuery(e.currentTarget.value)}
+                    className="border-1 px-2"
+                    style={{ outline: "none", width: "80%" }}
+                    placeholder="Search by name or email"
+                    value={query}
+                    aria-label="Search by name or email"
+                  />
+                  <button type="submit" className="btn btn-primary btn-sm">
+                    Search
+                  </button>
+                </div>
+              </form>
 
               <div className="my-2">
-                {searchResults.map((item, index) => (
+                {searchResults.map((item) => (
                   <SearchResultCard
-                    key={index}
-                    sendRequest={sendRequest}
+                    key={item._id}
+                    sendRequest={sendFriendRequest}
                     name={item.name}
                     email={item.email}
                     friendId={item._id}

@@ -1,38 +1,24 @@
-// import packages
 const express = require("express");
 const router = express.Router();
 
-// importing controllers
+const asyncHandler = require("../utils/asyncHandler");
 const {
   searchFriend,
   addFriend,
   giveConnectedFriends,
   fetchPendingRequest,
-  accpetFriendRequest,
+  acceptFriendRequest,
   rejectFriendRequest,
 } = require("../controllers/friends");
-
-// importing middlewares
 const { isLoggedIn } = require("../middlewares/general");
 
-// routes
-
-// Route to Search the Freind using email or Name
-router.post("/search-friend", isLoggedIn, searchFriend);
-
-// Route to Add the Freind
-router.get("/add-friend/:friendid", isLoggedIn, addFriend);
-
-// get all connected friends
-router.get("/all-friends", isLoggedIn, giveConnectedFriends);
-
-// give you all pending request
-router.get("/all-pending", isLoggedIn, fetchPendingRequest);
-
-// accept the Friend Request
-router.get("/accept-request/:docid", isLoggedIn, accpetFriendRequest);
-
-// Reject the Frind Request
-router.get("/reject-request/:docid", isLoggedIn, rejectFriendRequest);
+// Mutating operations use POST (not GET) so they cannot be triggered by
+// prefetching, crawlers or a stray <img> tag.
+router.post("/search-friend", isLoggedIn, asyncHandler(searchFriend));
+router.post("/add-friend/:friendid", isLoggedIn, asyncHandler(addFriend));
+router.get("/all-friends", isLoggedIn, asyncHandler(giveConnectedFriends));
+router.get("/all-pending", isLoggedIn, asyncHandler(fetchPendingRequest));
+router.post("/accept-request/:docid", isLoggedIn, asyncHandler(acceptFriendRequest));
+router.post("/reject-request/:docid", isLoggedIn, asyncHandler(rejectFriendRequest));
 
 module.exports = router;
