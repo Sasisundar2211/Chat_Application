@@ -8,5 +8,8 @@
     "api/index.js": { "maxDuration": 10, "includeFiles": "backend/**" },
     "api/[...path].js": { "maxDuration": 10, "includeFiles": "backend/**" }
   },
-  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index.js" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
 }
